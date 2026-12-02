@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kids Fun World - Challenge Edition</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f1ff;color:#292747;font-family:Arial,sans-serif;text-align:center}
+header{background:linear-gradient(120deg,#ff86b7,#8b7cff);color:white;padding:24px 12px;border-radius:0 0 25px 25px}
+h1{margin:5px;font-size:clamp(26px,6vw,42px)}
+main{max-width:1000px;margin:auto;padding:15px}
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.card{padding:20px 8px;border:3px solid white;border-radius:20px;cursor:pointer;background:#fff;box-shadow:0 4px 12px #0001}
+.card:hover{transform:translateY(-3px)}
+.card span{font-size:40px;display:block}
+.card h3{font-size:15px}
+#game{display:none;background:white;border-radius:22px;padding:16px;margin:15px auto;max-width:700px}
+button{border:0;border-radius:12px;padding:12px 16px;margin:5px;background:#8975ff;color:white;font-size:16px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.4}
+.back{background:#ff86b7}
+.status{font-size:17px;font-weight:bold;margin:12px;min-height:24px}
+.bar{height:14px;background:#eee;border-radius:20px;overflow:hidden;margin:10px}
+#barFill{height:100%;width:100%;background:#64c98a;transition:width .2s}
+#picture{font-size:90px;background:#f1edff;border-radius:20px;padding:20px;margin:15px auto;max-width:350px}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:450px;margin:auto}
+.answers button{min-height:50px}
+.answer-wrong{background:#ef3340!important;color:white!important;animation:wrongFlash .2s 2}
+.answer-correct{background:#28ad66!important;color:white!important}
+@keyframes wrongFlash{50%{transform:scale(.96)}}
+input{padding:13px;border:2px solid #c7bcff;border-radius:12px;font-size:18px;max-width:90%;margin:10px}
+input.input-wrong{border-color:#ef3340!important;background:#fff0f0!important;color:#c40020}
+input.input-correct{border-color:#28ad66!important;background:#effff4!important;color:#14783e}
+.board,.memory{display:grid;gap:8px;max-width:380px;margin:20px auto}
+.board{grid-template-columns:repeat(3,1fr)}
+.board button{aspect-ratio:1;font-size:38px;margin:0;padding:0;background:#e9e3ff;color:#333}
+.memory{grid-template-columns:repeat(4,1fr)}
+.memory button{aspect-ratio:1;font-size:30px;margin:0;padding:0}
+.color-option{min-height:75px!important;border:4px solid white;box-shadow:0 2px 7px #0002}
+.color-option.answer-wrong{background:#ef3340!important;border-color:#a60012!important}
+canvas{max-width:100%;border:3px solid #d7d0ff;border-radius:12px;touch-action:none}
+footer{padding:20px;color:#777}
+</style>
+</head>
+<body>
+
+<header>
+<h1>🎮 Kids Fun World</h1>
+<p>Challenge Edition • Beat the clock!</p>
+</header>
+
+<main>
+<section id="home">
+<h2>Choose Your Challenge ⭐</h2>
+<div class="games">
+<div class="card" onclick="start('logo')"><span>🏷️</span><h3>Guess the Logo</h3></div>
+<div class="card" onclick="start('hero')"><span>🦸</span><h3>Guess the Hero</h3></div>
+<div class="card" onclick="start('picture')"><span>🖼️</span><h3>Guess the Picture</h3></div>
+<div class="card" onclick="start('pictionary')"><span>🎨</span><h3>Pictionary</h3></div>
+<div class="card" onclick="start('memory')"><span>🧠</span><h3>Memory Match</h3></div>
+<div class="card" onclick="start('word')"><span>🔤</span><h3>Word Scramble</h3></div>
+<div class="card" onclick="start('math')"><span>🔢</span><h3>Math Challenge</h3></div>
+<div class="card" onclick="start('color')"><span>🎨</span><h3>Color Tap</h3></div>
+<div class="card" onclick="start('ttt')"><span>❌</span><h3>Tic Tac Toe</h3></div>
+<div class="card" onclick="start('rps')"><span>✊</span><h3>Rock Paper Scissors</h3></div>
+</div>
+</section>
+
+<section id="game">
+<button class="back" onclick="home()">← Back to Games</button>
+<div id="content"></div>
+</section>
+</main>
+
+<footer>Play smart. Beat the clock. 🏆</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+let game="",data={},timer=null,interval=null;
+let timeLeft=0,score=0,round=0,locked=false;
+
+function stopTimers(){
+  clearInterval(timer);
+  clearInterval(interval);
+}
+
+function home(){
+  stopTimers();
+  locked=false;
+  $("game").style.display="none";
+  $("home").style.display="block";
+}
+
+function start(g){
+  stopTimers();
+  game=g;data={};score=0;round=0;locked=false;
+  $("home").style.display="none";
+  $("game").style.display="block";
+  $("content").innerHTML="";
+  if(g==="logo")guessGame("logo");
+  if(g==="hero")guessGame("hero");
+  if(g==="picture")guessGame("picture");
+  if(g==="pictionary")pictionary();
+  if(g==="memory")memory();
+  if(g==="word")word();
+  if(g==="math")math();
+  if(g==="color")color();
+  if(g==="ttt")ttt();
+  if(g==="rps")rps();
+}
+
+function setup(title,desc){
+  $("content").innerHTML=`
+    <h2>${title}</h2>
+    <p>${desc}</p>
+    <div class="status" id="status"></div>
+    <div class="bar"><div id="barFill"></div></div>
+    <div id="play"></div>`;
+}
+
+function status(t){$("status").textContent=t}
+function shuffle(a){return a.sort(()=>Math.random()-.5)}
+
+function clock(seconds,callback){
+  clearInterval(timer);
+  timeLeft=seconds;
+  showTime(seconds);
+  timer=setInterval(()=>{
+    timeLeft--;
+    showTime(seconds);
+    if(timeLeft<=0){
+      clearInterval(timer);
+      callback();
+    }
+  },1000);
+}
+
+function showTime(seconds=20){
+  const bar=$("barFill");
+  if(bar)bar.style.width=Math.max(0,timeLeft/seconds*100)+"%";
+  const s=$("status");
+  if(s)s.textContent="⏱️ "+timeLeft+" seconds";
+}
+
+function finish(title,desc=""){
+  stopTimers();
+  locked=true;
+  $("content").innerHTML=`
+    <h2>${title}</h2>
+    <div class="status">Score: ${score}</div>
+    <p>${desc}</p>
+    <button onclick="start(game)">Play Again</button>
+    <button class="back" onclick="home()">Game Menu</button>`;
+}
+
+// GUESS GAMES
+const questions={
+logo:[
+["🍎",["Apple","Samsung","Google","Nike"],"Apple"],
+["✔️",["Nike","Adidas","Puma","Reebok"],"Nike"],
+["▶️",["YouTube","Netflix","Google","Disney"],"YouTube"],
+["🪟",["Microsoft","Apple","Amazon","Sony"],"Microsoft"],
+["🟢",["Spotify","WhatsApp","Xbox","Starbucks"],"Spotify"],
+["🛒",["Amazon","Walmart","Apple","Target"],"Amazon"],
+["🎬",["Netflix","Disney","Sony","YouTube"],"Netflix"],
+["🔺",["Adidas","Puma","Nike","Lego"],"Adidas"],
+["📷",["Instagram","Snapchat","TikTok","Facebook"],"Instagram"],
+["🎮",["Xbox","PlayStation","Nintendo","Steam"],"PlayStation"],
+["🐦",["Twitter","Facebook","Reddit","Pinterest"],"Twitter"],
+["🍔",["McDonald's","Burger King","KFC","Subway"],"McDonald's"],
+["🧜",["Starbucks","Dunkin","Pepsi","Coca-Cola"],"Starbucks"],
+["🟡",["Snapchat","TikTok","Instagram","YouTube"],"Snapchat"],
+["🔴",["Coca-Cola","Pepsi","Fanta","Sprite"],"Coca-Cola"]
+],
+hero:[
+["🕷️",["Spider-Man","Batman","Superman","Iron Man"],"Spider-Man"],
+["🦇",["Batman","Thor","Hulk","Flash"],"Batman"],
+["🛡️",["Captain America","Superman","Aquaman","Hulk"],"Captain America"],
+["🔨",["Thor","Iron Man","Batman","Flash"],"Thor"],
+["🦾",["Iron Man","Spider-Man","Hulk","Batman"],"Iron Man"],
+["💚",["Hulk","Superman","Thor","Flash"],"Hulk"],
+["⚡",["Flash","Batman","Thor","Aquaman"],"Flash"],
+["🦸",["Superman","Batman","Hulk","Spider-Man"],"Superman"],
+["🐈‍⬛",["Black Panther","Batman","Iron Man","Thor"],"Black Panther"],
+["🌊",["Aquaman","Flash","Hulk","Superman"],"Aquaman"],
+["🦅",["Hawkeye","Batman","Thor","Flash"],"Hawkeye"],
+["🕸️",["Venom","Spider-Man","Hulk","Iron Man"],"Venom"],
+["🧙",["Doctor Strange","Thor","Batman","Flash"],"Doctor Strange"],
+["🦾",["Cyborg","Iron Man","Hulk","Batman"],"Cyborg"],
+["🪽",["Falcon","Superman","Aquaman","Thor"],"Falcon"]
+],
+picture:[
+["🍎",["Apple","Orange","Banana","Mango"],"Apple"],
+["🚂",["Train","Bus","Car","Plane"],"Train"],
+["🐘",["Elephant","Giraffe","Lion","Tiger"],"Elephant"],
+["🌈",["Rainbow","Sun","Moon","Cloud"],"Rainbow"],
+["🍕",["Pizza","Burger","Cake","Sandwich"],"Pizza"],
+["🦋",["Butterfly","Bee","Bird","Fish"],"Butterfly"],
+["🚀",["Rocket","Airplane","Boat","Train"],"Rocket"],
+["🐧",["Penguin","Duck","Eagle","Parrot"],"Penguin"],
+["⚽",["Football","Basketball","Tennis","Cricket"],"Football"],
+["🍦",["Ice cream","Cake","Candy","Juice"],"Ice cream"],
+["🦒",["Giraffe","Horse","Zebra","Camel"],"Giraffe"],
+["🐙",["Octopus","Squid","Crab","Shark"],"Octopus"],
+["🎻",["Violin","Guitar","Drum","Piano"],"Violin"],
+["🦚",["Peacock","Parrot","Eagle","Swan"],"Peacock"],
+["🛶",["Canoe","Ship","Submarine","Ferry"],"Canoe"]
+]
+};
+
+function nextQuestionAfterFeedback(){
+  setTimeout(()=>{
+    if(game==="logo"||game==="hero"||game==="picture")nextGuess();
+    else if(game==="color")nextColor();
+  },700);
+}
+
+function guessGame(type){
+  setup("Guess the "+type,"15 seconds per question • 15 questions");
+  data.q=shuffle([...questions[type]]);
+  data.i=0;
+  nextGuess();
+}
+
+function nextGuess(){
+  if(data.i>=data.q.length){
+    finish("🏆 Challenge Complete!");
+    return;
+  }
+
+  locked=false;
+  const q=data.q[data.i];
+  $("play").innerHTML=`
+    <div id="picture">${q[0]}</div>
+    <div class="answers" id="answers"></div>`;
+
+  shuffle([...q[1]]).forEach(answer=>{
+    const b=document.createElement("button");
+    b.textContent=answer;
+    b.onclick=()=>{
+      if(locked)return;
+      locked=true;
+      clearInterval(timer);
+
+      if(answer===q[2]){
+        score+=10;
+        b.classList.add("answer-correct");
+        status("✅ Correct! +10 points");
+      }else{
+        b.classList.add("answer-wrong");
+        status("❌ Wrong answer!");
+        const correctButton=[...$("answers").children].find(x=>x.textContent===q[2]);
+        if(correctButton)correctButton.classList.add("answer-correct");
+      }
+
+      data.i++;
+      nextQuestionAfterFeedback();
+    };
+    $("answers").appendChild(b);
+  });
+
+  status("Question "+(data.i+1)+" / 15 • Score: "+score);
+  clock(15,()=>{
+    if(locked)return;
+    locked=true;
+    status("⏰ Time's up!");
+    data.i++;
+    nextQuestionAfterFeedback();
+  });
+}
+
+// MEMORY MATCH
+function memory(){
+  setup("Memory Match","60 seconds • Find 8 pairs");
+  data.cards=shuffle(["🐶","🐱","🐸","🦄","🍎","🍕","🚀","⚽",
+                      "🐶","🐱","🐸","🦄","🍎","🍕","🚀","⚽"]);
+  data.open=[];data.matched=[];data.moves=0;
+  $("play").innerHTML='<div class="memory" id="mem"></div>';
+  data.cards.forEach((v,i)=>{
+    const b=document.createElement("button");
+    b.textContent="❓";
+    b.onclick=()=>flip(i,b);
+    $("mem").appendChild(b);
+  });
+  clock(60,()=>finish("⏰ Time's Up!"));
+  function flip(i,b){
+    if(locked||data.open.includes(i)||data.matched.includes(i))return;
+    b.textContent=data.cards[i];
+    data.open.push(i);
+    if(data.open.length===2){
+      data.moves++;
+      locked=true;
+      const [a,c]=data.open;
+      if(data.cards[a]===data.cards[c]){
+        data.matched.push(a,c);
+        score+=10;
+        data.open=[];
+        locked=false;
+        status("Pairs: "+data.matched.length/2+" / 8 • Score: "+score);
+        if(data.matched.length===16)finish("🏆 You found all pairs!");
+      }else{
+        status("❌ Not a match!");
+        $("mem").children[a].classList.add("answer-wrong");
+        $("mem").children[c].classList.add("answer-wrong");
+        setTimeout(()=>{
+          if(!$("mem").children[a])return;
+          $("mem").children[a].textContent="❓";
+          $("mem").children[c].textContent="❓";
+          $("mem").children[a].classList.remove("answer-wrong");
+          $("mem").children[c].classList.remove("answer-wrong");
+          data.open=[];
+          locked=false;
+        },600);
+      }
+    }
+  }
+}
+
+// WORD SCRAMBLE
+function word(){
+  setup("Word Scramble","15 seconds per word • 15 words");
+  data.words=shuffle(["APPLE","TIGER","HOUSE","PLANT","BREAD","WATER","CLOUD","MOUSE","SMILE","TRAIN","GARDEN","PLANET","ROCKET","JUNGLE","RAINBOW"]);
+  data.i=0;
+  nextWord();
+}
+function nextWord(){
+  if(data.i>=data.words.length){finish("Word Champion!");return}
+  locked=false;
+  data.answer=data.words[data.i];
+  let s=data.answer;
+  while(s===data.answer)s=shuffle(data.answer.split("")).join("");
+  $("play").innerHTML=`<div id="picture">${s}</div>
+  <input id="answer" placeholder="Your answer">
+  <button onclick="checkWord()">Submit</button>`;
+  status("Word "+(data.i+1)+" / 15 • Score: "+score);
+  clock(15,()=>{if(!locked){locked=true;status("⏰ Time's up!");setTimeout(()=>{data.i++;nextWord()},500)}});
+}
+function checkWord(){
+  if(locked||!$("answer").value.trim())return;
+  locked=true;
+  clearInterval(timer);
+  const input=$("answer");
+  if(input.value.trim().toUpperCase()===data.answer){
+    score+=10;
+    input.classList.add("input-correct");
+    status("✅ Correct! +10 points");
+  }else{
+    input.classList.add("input-wrong");
+    status("❌ Wrong answer!");
+  }
+  setTimeout(()=>{data.i++;nextWord()},700);
+}
+
+// MATH CHALLENGE
+function math(){
+  setup("Math Challenge","20 seconds per question • 15 questions");
+  data.i=0;
+  nextMath();
+}
+function nextMath(){
+  if(data.i>=15){finish("Math Master!");return}
+  locked=false;
+  const level=Math.floor(data.i/5)+1;
+  const max=level===1?20:level===2?50:100;
+  const a=Math.floor(Math.random()*max)+1;
+  const b=Math.floor(Math.random()*max)+1;
+  const ops=level===1?["+","-"]:["+","-","*"];
+  const op=ops[Math.floor(Math.random()*ops.length)];
+  data.answer=op==="+"?a+b:op==="-"?a-b:a*b;
+  $("play").innerHTML=`<div id="picture">${a} ${op} ${b} = ?</div>
+  <input id="answer" type="number" placeholder="Your answer">
+  <button onclick="checkMath()">Submit</button>`;
+  status("Level "+level+" • Question "+(data.i+1)+" / 15 • Score: "+score);
+  clock(20,()=>{if(!locked){locked=true;status("⏰ Time's up!");setTimeout(()=>{data.i++;nextMath()},500)}});
+}
+function checkMath(){
+  if(locked||$("answer").value==="")return;
+  locked=true;
+  clearInterval(timer);
+  const input=$("answer");
+  if(Number(input.value)===data.answer){
+    score+=10;
+    input.classList.add("input-correct");
+    status("✅ Correct! +10 points");
+  }else{
+    input.classList.add("input-wrong");
+    status("❌ Wrong answer!");
+  }
+  setTimeout(()=>{data.i++;nextMath()},700);
+}
+
+// COLOR TAP — no color names; show only color swatches
+function color(){
+  setup("Color Tap","15 rounds • Match the target color by sight!");
+  data.i=0;data.lives=3;
+  data.colors=[
+    ["RED","#ff5555"],["BLUE","#4d91ff"],["GREEN","#4cce84"],
+    ["YELLOW","#ffd84d"],["PURPLE","#a77bff"],["ORANGE","#ff9d45"]
+  ];
+  nextColor();
+}
+function nextColor(){
+  if(data.i>=15){finish("Color Champion!");return}
+  if(data.lives<=0){finish("Game Over!","You ran out of lives.");return}
+
+  locked=false;
+  const c=data.colors[Math.floor(Math.random()*data.colors.length)];
+  $("play").innerHTML=`
+    <p><b>Find this color:</b></p>
+    <div id="colorTarget" style="height:120px;max-width:300px;margin:12px auto;border-radius:20px;border:5px solid #eee;background:${c[1]}"></div>
+    <div class="answers" id="answers"></div>`;
+
+  shuffle([...data.colors]).forEach(v=>{
+    const b=document.createElement("button");
+    b.className="color-option";
+    b.style.background=v[1];
+    b.setAttribute("aria-label","Color choice");
+    b.title="Color choice";
+    b.onclick=()=>{
+      if(locked)return;
+      locked=true;
+      clearInterval(timer);
+
+      if(v[0]===c[0]){
+        score+=10;
+        b.classList.add("answer-correct");
+        status("✅ Correct! +10 points");
+      }else{
+        data.lives--;
+        b.classList.add("answer-wrong");
+        status("❌ Wrong color! Lives left: "+data.lives);
+      }
+
+      data.i++;
+      nextQuestionAfterFeedback();
+    };
+    $("answers").appendChild(b);
+  });
+
+  status("Round "+(data.i+1)+" / 15 • Lives: "+data.lives+" • Score: "+score);
+  clock(Math.max(3,10-Math.floor(data.i/3)),()=>{
+    if(locked)return;
+    locked=true;
+    data.lives--;
+    status("⏰ Time's up! Lives left: "+data.lives);
+    data.i++;
+    nextQuestionAfterFeedback();
+  });
+}
+
+// TIC TAC TOE - PERFECT COMPUTER
+function ttt(){
+  setup("Tic Tac Toe vs Computer","Hard Mode • Computer never makes a mistake");
+  data.board=Array(9).fill("");
+  data.over=false;data.busy=false;
+  data.wins=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  $("play").innerHTML='<div class="board" id="board"></div><button onclick="ttt()">Restart</button>';
+  for(let i=0;i<9;i++){
+    const b=document.createElement("button");
+    b.onclick=()=>tttMove(i,b);
+    $("board").appendChild(b);
+  }
+  status("You are X • Computer is O");
+}
+function tttMove(i,b){
+  if(data.over||data.busy||data.board[i])return;
+  data.board[i]="X";b.textContent="X";
+  if(tttCheck("X"))return tttEnd("You win!");
+  if(data.board.every(Boolean))return tttEnd("Draw!");
+  data.busy=true;status("Computer is thinking...");
+  setTimeout(()=>{
+    const move=tttBestMove();
+    data.board[move]="O";
+    $("board").children[move].textContent="O";
+    if(tttCheck("O"))return tttEnd("Computer wins!");
+    if(data.board.every(Boolean))return tttEnd("Draw!");
+    data.busy=false;status("Your turn");
+  },300);
+}
+function tttCheck(p){
+  return data.wins.some(w=>w.every(i=>data.board[i]===p));
+}
+function tttBestMove(){
+  let best=-Infinity,move=-1;
+  for(let i=0;i<9;i++)if(!data.board[i]){
+    data.board[i]="O";
+    let s=minimax(data.board,0,false);
+    data.board[i]="";
+    if(s>best){best=s;move=i;}
+  }
+  return move;
+}
+function minimax(b,d,max){
+  if(tttCheck("O"))return 10-d;
+  if(tttCheck("X"))return d-10;
+  if(b.every(Boolean))return 0;
+  let best=max?-Infinity:Infinity;
+  for(let i=0;i<9;i++)if(!b[i]){
+    b[i]=max?"O":"X";
+    let s=minimax(b,d+1,!max);
+    b[i]="";
+    best=max?Math.max(best,s):Math.min(best,s);
+  }
+  return best;
+}
+function tttEnd(t){
+  data.over=true;data.busy=false;
+  status(t);
+}
+
+// ROCK PAPER SCISSORS
+function rps(){
+  setup("Rock Paper Scissors","First to 10 points wins!");
+  data.you=0;data.computer=0;
+  $("play").innerHTML=`
+  <div id="picture">✊ ✋ ✌️</div>
+  <div id="result" class="status"></div>
+  <button onclick="playRPS('Rock')">✊ Rock</button>
+  <button onclick="playRPS('Paper')">✋ Paper</button>
+  <button onclick="playRPS('Scissors')">✌️ Scissors</button>`;
+  status("You: 0 • Computer: 0");
+}
+function playRPS(choice){
+  if(data.you>=10||data.computer>=10)return;
+  const options=["Rock","Paper","Scissors"];
+  const c=options[Math.floor(Math.random()*3)];
+  let result="Draw!";
+  if(choice!==c){
+    if((choice==="Rock"&&c==="Scissors")||
+       (choice==="Paper"&&c==="Rock")||
+       (choice==="Scissors"&&c==="Paper"))data.you++;
+    else data.computer++;
+    result=data.you>data.computer?"You win this round!":"Computer wins this round!";
+  }
+  $("result").textContent=choice+" vs "+c+" — "+result;
+  status("You: "+data.you+" • Computer: "+data.computer);
+  if(data.you===10||data.computer===10){
+    finish(data.you===10?"🏆 You won the match!":"🤖 Computer won the match!");
+  }
+}
+
+// PICTIONARY
+function pictionary(){
+  setup("Pictionary","Draw the word before the timer ends!");
+  data.words=shuffle(["HOUSE","SUN","FISH","TREE","CAR","STAR","APPLE","CAT","FLOWER","ROCKET"]);
+  data.i=0;
+  $("play").innerHTML=`
+    <h3 id="drawWord"></h3>
+    <canvas id="drawing" width="320" height="300"></canvas><br>
+    <button onclick="clearCanvas()">Clear</button>
+    <button onclick="revealDraw()">Reveal</button>
+    <button onclick="nextDraw()">Next Word</button>`;
+  const c=$("drawing"),ctx=c.getContext("2d");
+  ctx.lineWidth=5;ctx.lineCap="round";ctx.strokeStyle="#292747";
+  let down=false;
+  function pos(e){
+    const r=c.getBoundingClientRect();
+    return{x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height};
+  }
+  c.onpointerdown=e=>{down=true;c.setPointerCapture(e.pointerId);let p=pos(e);ctx.beginPath();ctx.moveTo(p.x,p.y)};
+  c.onpointermove=e=>{if(!down)return;let p=pos(e);ctx.lineTo(p.x,p.y);ctx.stroke()};
+  c.onpointerup=()=>down=false;
+  nextDraw();
+}
+function clearCanvas(){
+  const c=$("drawing");
+  c.getContext("2d").clearRect(0,0,c.width,c.height);
+}
+function revealDraw(){alert("The word is: "+data.words[data.i])}
+function nextDraw(){
+  if(data.i>=data.words.length){finish("Pictionary Complete!");return}
+  $("drawWord").textContent="Draw: "+data.words[data.i];
+  data.i++;
+  clearCanvas();
+  clock(30,()=>nextDraw());
+}
+</script>
+</body>
+</html>
